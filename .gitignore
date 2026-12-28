@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+dist/
+.env
+data/*.csv
+# Demo model artifacts are regenerated on first boot / at image build.
+backend/artifacts/

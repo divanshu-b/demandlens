@@ -1,0 +1,8 @@
+services:
+  demandlens:
+    build: .
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      - CORS_ORIGINS=${CORS_ORIGINS:-*}
+    restart: unless-stopped
