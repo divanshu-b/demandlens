@@ -141,7 +141,10 @@ export default function App() {
           {result && (
             <p><span className="result">{result.predicted_units} units</span>{" "}
               <span className="muted">predicted for {result.sku} on {result.date}{" "}
-              at ₹{result.price}{result.promo ? " with promo" : ""} ({result.model})</span></p>
+              at ₹{result.price}{result.promo ? " with promo" : ""} ({result.model})</span><br />
+              <span className="muted">{Math.round(result.interval_level * 100)}% prediction
+              interval: <b>{result.interval_lower_units}–{result.interval_upper_units} units</b>{" "}
+              (per-SKU ratio quantiles calibrated on the held-out window)</span></p>
           )}
         </section>
       </main>

@@ -14,6 +14,8 @@ export interface SeriesPoint { date: string; sku: string; actual: number; predic
 export interface Prediction {
   sku: string; date: string; price: number; promo: number;
   predicted_units: number; model: string;
+  interval_level: number;
+  interval_lower_units: number; interval_upper_units: number;
 }
 
 async function get<T>(path: string): Promise<T> {

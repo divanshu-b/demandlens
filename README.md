@@ -23,15 +23,16 @@ docker compose up --build
   (last 90 days held out, never shuffled)
 - Serves the best model via FastAPI and a React dashboard:
   actual-vs-predicted chart, model comparison, feature importance,
-  and a what-if form (change price / toggle promo → forecast)
+  and a what-if form (change price / toggle promo → forecast with an
+  80% prediction interval calibrated per SKU on held-out residuals)
 
-## Screenshots
+## Demo snapshot
 
-![DemandLens dashboard: actual vs predicted demand, model comparison, and feature importance](docs/screenshots/dashboard.png)
+![DemandLens held-out forecast for SKU-1003: actual vs predicted daily units over the last 90 days](docs/demo-snapshot.svg)
 
-![What-if pricing forecast result](docs/screenshots/what-if.png)
-
-<img src="docs/screenshots/mobile.png" alt="DemandLens on mobile" width="320">
+Generated from the real held-out series in `metrics.json` by
+`backend/scripts/make_demo_snapshot.py` — every plotted point is a
+measured test-window value, not a mock-up.
 
 ## Architecture
 
@@ -61,6 +62,11 @@ Held-out last 90 days · train 3,910 rows · test 450 rows · cutoff 2025-03-20
 | Random Forest | 31.77 | 54.02 | 12.13% |
 | **HistGradientBoosting** | **28.81** | **46.29** | **11.21%** |
 
+Prediction intervals: per-SKU empirical ratio quantiles
+(actual/predicted, p10–p90 on the held-out window), so the 80%
+interval scales with each SKU's demand level. Example — SKU-1003 at
+₹199 with promo: **420.7 units, 80% interval 374.8–513.7**.
+
 Top features (permutation importance): `roll_mean_28`,
 `price_vs_sku_mean`, `sku_mean_units`, `promo`, `lag_1`.
 
@@ -75,7 +81,7 @@ Top features (permutation importance): `roll_mean_28`,
 | GET | `/health` | Status, active model, known SKUs |
 | GET | `/metrics` | Per-model MAE/RMSE/MAPE, feature importance, split info |
 | GET | `/series?sku=SKU-1003` | Held-out actual vs predicted series |
-| POST | `/predict` | `{"sku","date","price","promo"}` → `predicted_units` |
+| POST | `/predict` | `{"sku","date","price","promo"}` → `predicted_units` + 80% interval |
 | GET | `/docs` | Interactive OpenAPI docs |
 
 ```bash
@@ -104,7 +110,7 @@ cd backend
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m app.train                 # train + evaluate
 .venv/bin/uvicorn app.main:app --reload      # API on :8000
-.venv/bin/python -m pytest tests/ -q         # 8 tests
+.venv/bin/python -m pytest tests/ -q         # 10 tests
 
 # Frontend (separate terminal)
 cd frontend && npm install && npm run dev    # dashboard on :5173
@@ -148,8 +154,10 @@ Any container host works — it's a single image listening on `$PORT`:
   multi-step recursive forecasting is future work.
 - Tree models plateau outside the training price range; extreme
   what-if prices saturate instead of extrapolating elasticity.
-- Roadmap: real-data CSV upload + retraining endpoint, prediction
-  intervals (quantile regression), per-SKU models, drift monitoring.
+- Roadmap: real-data CSV upload + retraining endpoint, per-SKU
+  models, drift monitoring. (Prediction intervals shipped: empirical
+  per-SKU ratio quantiles; quantile regression would model interval
+  width as a function of the features instead.)
 
 ## Tech
 

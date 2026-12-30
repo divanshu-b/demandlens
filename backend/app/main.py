@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from .data import HOLIDAYS
 from .features import FEATURES
-from .train import ARTIFACTS, train_all
+from .train import ARTIFACTS, prediction_intervals, train_all
 
 app = FastAPI(title="DemandLens", version="1.0.0",
               description="ML retail demand forecasting service")
@@ -44,6 +44,11 @@ def _load() -> dict:
         _state["model"] = bundle["model"]
         _state["history"] = pd.read_pickle(ARTIFACTS / "history.pkl")
         _state["report"] = json.loads((ARTIFACTS / "metrics.json").read_text())
+        if "prediction_interval" not in _state["report"]:
+            # Artifacts trained before intervals existed: calibrate from
+            # the stored held-out series instead of forcing a retrain.
+            _state["report"]["prediction_interval"] = prediction_intervals(
+                _state["report"]["test_series"])
     return _state
 
 
@@ -65,7 +70,8 @@ def health():
 def get_metrics():
     r = _load()["report"]
     return {k: r[k] for k in ("best_model", "models", "feature_importance",
-                              "train_rows", "test_rows", "cutoff", "skus")}
+                              "train_rows", "test_rows", "cutoff", "skus",
+                              "prediction_interval")}
 
 
 @app.get("/series")
@@ -104,8 +110,13 @@ def predict(req: PredictRequest):
     }
     X = pd.DataFrame([row])[FEATURES]
     pred = float(max(0.0, s["model"].predict(X)[0]))
+    interval = s["report"]["prediction_interval"]
+    factors = interval["by_sku"][req.sku]
     return {"sku": req.sku, "date": req.date, "price": req.price,
             "promo": req.promo, "predicted_units": round(pred, 1),
+            "interval_level": interval["level"],
+            "interval_lower_units": round(pred * factors["lower_factor"], 1),
+            "interval_upper_units": round(pred * factors["upper_factor"], 1),
             "model": s["report"]["best_model"]}
 
 
